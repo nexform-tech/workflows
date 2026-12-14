@@ -58,6 +58,29 @@ An untagged repository starts on the `0.x` line: the workflow creates the one-ti
 
 This repository itself uses that input, so its first release is `1.0.0`.
 
+## Version files
+
+The release job installs `@semantic-release/exec` and `@semantic-release/git` and persists the checkout credentials. A repository can use them to update and commit its version file before semantic-release creates the tag:
+
+```json
+{
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    ["@semantic-release/exec", {
+      "prepareCmd": "python scripts/set_version.py ${nextRelease.version}"
+    }],
+    ["@semantic-release/git", {
+      "assets": ["pyproject.toml", "src/package/__init__.py"],
+      "message": "chore(release): ${nextRelease.version} [skip ci]"
+    }],
+    "@semantic-release/github"
+  ]
+}
+```
+
+`prepareCmd` updates every file that records the version. The git plugin commits those files with `[skip ci]`, so the commit does not trigger another workflow run. The tag points at the version commit, and build jobs check out a tree whose version matches the tag.
+
 ## Release rules
 
 The merged commit prefix decides the version: `feat` is a minor, `fix` and `perf` are patches, a `BREAKING CHANGE:` footer is a major, and every other type releases nothing. Never create tags, publish packages, or edit releases by hand; this workflow owns them.
