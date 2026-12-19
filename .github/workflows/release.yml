@@ -75,8 +75,20 @@ jobs:
         with:
           node-version: 22 # semantic-release 25 requires ^22.14.0 || >=24.10.0
 
+      # Install into a clean prefix, not the caller's checkout: callers are often
+      # pnpm repositories with a full package.json and no package-lock.json, and
+      # npm then builds an ideal tree for the whole project. npm 10.9.x crashes in
+      # Arborist's loadPeerSet ("Cannot read properties of null (reading
+      # 'edgesOut')") before semantic-release is installed at all (seen in
+      # litearm-studio's release runs). A clean prefix also keeps the promise
+      # above that this workflow never touches the caller's package.json or
+      # node_modules. semantic-release resolves its plugins from its own
+      # location, so the prefix's node_modules is enough.
       - name: Install semantic-release version plugins
-        run: npm install --no-save --no-package-lock semantic-release@25 @semantic-release/exec @semantic-release/git
+        run: |
+          npm install --prefix "$RUNNER_TEMP/semantic-release" \
+            --no-save --no-package-lock \
+            semantic-release@25 @semantic-release/exec @semantic-release/git
 
       - name: Configure the release commit identity
         run: |
@@ -124,7 +136,8 @@ jobs:
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./node_modules/.bin/semantic-release
+        run: |
+          "$RUNNER_TEMP/semantic-release/node_modules/.bin/semantic-release"
 
       # semantic-release tags the release commit locally, so the new tag can be
       # read straight from the checkout. Downstream jobs use it to decide whether
